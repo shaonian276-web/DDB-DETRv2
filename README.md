@@ -293,30 +293,6 @@ Metrics are COCO-style AP in percentage points. Both models below use PResNet-34
 | **DDB-DETRv2** | **31.2** | **50.2** | **30.4** | **21.5** | **42.6** | **57.4** |
 | Gain | +3.1 | +2.1 | +2.2 | +2.1 | +3.0 | +3.9 |
 
-### Ablation on VisDrone
-
-| Modules | AP | AP50 | AP75 | APs | APm | APl |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Baseline | 28.1 | 48.1 | 28.2 | 19.4 | 39.6 | 53.5 |
-| DCEM | 28.8 | 48.3 | 29.0 | 19.6 | 39.8 | 54.2 |
-| DGFQ | 28.6 | 48.2 | 28.8 | 19.3 | 39.9 | 53.8 |
-| BSR | 29.1 | 48.7 | 29.1 | 19.7 | 40.1 | 54.2 |
-| DCEM + DGFQ | 29.8 | 49.8 | 30.2 | 20.8 | 41.1 | 56.5 |
-| DCEM + BSR | 29.3 | 48.8 | 29.3 | 19.9 | 40.5 | 54.3 |
-| DGFQ + BSR | 30.1 | 49.7 | 30.1 | 20.9 | 41.8 | 56.7 |
-| **All three** | **31.2** | **50.2** | **30.4** | **21.5** | **42.6** | **57.4** |
-
-### Cross-domain evaluation
-
-| Dataset | Model | AP | AP50 | AP75 | APs | APm | APl |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| SARD | RT-DETRv2 | 52.3 | 84.5 | 55.7 | 37.7 | 58.6 | 74.8 |
-| SARD | DDB-DETRv2 | **53.7** | **85.7** | **56.3** | **38.3** | **59.4** | **75.7** |
-| VisAlgae2023 | RT-DETRv2 | 69.50 | 94.5 | 87.5 | 38.8 | 72.5 | 84.5 |
-| VisAlgae2023 | DDB-DETRv2 | **71.31** | **96.4** | **89.1** | **39.3** | **73.5** | **85.5** |
-
-No measured FPS or deployment latency is supplied here. Runtime depends on hardware, input resolution and deployment settings.
-
 ## Acknowledgments
 
 This project builds on [RT-DETR / RT-DETRv2](https://github.com/lyuwenyu/RT-DETR). We thank the original authors and the VisDrone, SARD and VisAlgae2023 dataset maintainers for their work. Existing copyright notices in the source are retained.
