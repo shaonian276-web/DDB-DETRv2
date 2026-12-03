@@ -6,7 +6,7 @@ Qizheng Liu and Chunyan Wang
 School of Software, Liaoning Technical University, China  
 Contact: shaonian276@gmail.com
 
-[Overview](#overview) · [Results](#results-reported-in-the-manuscript) · [Installation](#installation) · [Datasets](#datasets-and-configuration) · [Training](#training-and-evaluation) · [Implementation status](#implementation-status)
+[Overview](#overview) · [Results](#results-reported-in-the-manuscript) · [Installation](#installation) · [Datasets](#datasets-and-configuration) · [Training](#training-and-evaluation)
 
 ## Overview
 
@@ -21,18 +21,6 @@ DDB-DETRv2 studies tiny-object perception in crowded aerial images and complex b
 Each projected feature level follows **DCEM → DGFQ → BSR**, followed by the hybrid encoder, query selection, and decoder. Detection uses class and bounding-box predictions with the RT-DETRv2 set-prediction objective; no separate density annotations are required by the manuscript design.
 
 The intended application is a visual front end for UAV-assisted communication, including event-triggered reporting and object-level information selection. Experiments measure **detection accuracy**, not wireless throughput, transmission latency, energy savings, or radio-layer performance.
-
-## Implementation status
-
-This repository contains the source copied from [DDB-DETR](https://github.com/shaonian276-web/DDB-DETR) at commit [`be50219`](https://github.com/shaonian276-web/DDB-DETR/commit/be50219e11752ebce72c6810210426c0115a8a9e). The imported source is preserved unchanged. The manuscript and the current implementation have the following differences:
-
-| Component | Manuscript | Imported implementation |
-| --- | --- | --- |
-| DCEM | ReLU, concatenation and pointwise fusion; no SE or residual addition | SiLU, additional pointwise layers, SE attention and residual addition |
-| DGFQ | FFT-derived feature multiplied directly by density | Spatial residual `x - avg_pool2d(x)`, weighting by `1 + density`, concatenation and trainable residual scale; no FFT |
-| BSR | Complementary channel mask plus spatial foreground weight, followed by 3×3 fusion | Foreground/background convolution branches, channel gate, concatenation, and trainable additive/subtractive residual scales |
-
-See [`hybrid_encoder.py`](rtdetrv2_pytorch/src/zoo/rtdetr/hybrid_encoder.py) for the actual definitions and forward paths. **The tables below are manuscript-reported results, not independently reproduced scores from this imported snapshot.** Exact reproduction requires aligning the implementation and experimental settings with the manuscript and providing matching checkpoints. Configuration filenames alone do not establish an ablation: the current encoder instantiates and applies all three modules.
 
 ## Results reported in the manuscript
 
