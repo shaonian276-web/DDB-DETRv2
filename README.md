@@ -6,7 +6,7 @@ Qizheng Liu and Chunyan Wang
 School of Software, Liaoning Technical University, China  
 Contact: shaonian276@gmail.com
 
-[Overview](#overview) · [Results](#results-reported-in-the-manuscript) · [Installation](#installation) · [Datasets](#datasets-and-configuration) · [Training](#training-and-evaluation)
+[Overview](#overview) · [Installation](#installation) · [Datasets](#datasets) · [Configuration](#configuration) · [Training](#training) · [Evaluation](#evaluation) · [Inference](#inference) · [Results](#results-reported-in-the-manuscript)
 
 ## Overview
 
@@ -21,6 +21,265 @@ DDB-DETRv2 studies tiny-object perception in crowded aerial images and complex b
 Each projected feature level follows **DCEM → DGFQ → BSR**, followed by the hybrid encoder, query selection, and decoder. Detection uses class and bounding-box predictions with the RT-DETRv2 set-prediction objective; no separate density annotations are required by the manuscript design.
 
 The intended application is a visual front end for UAV-assisted communication, including event-triggered reporting and object-level information selection. Experiments measure **detection accuracy**, not wireless throughput, transmission latency, energy savings, or radio-layer performance.
+
+## Installation
+
+### Recommended environment
+
+| Component | Recommendation |
+| :--- | :--- |
+| Operating system | Ubuntu 20.04 or 22.04 |
+| GPU | At least one NVIDIA GPU; 12 GB or more VRAM recommended |
+| NVIDIA driver | A driver compatible with the selected CUDA runtime; 525.60.13 or newer for CUDA 12.1 on Linux |
+| CUDA runtime | 11.8 or 12.1 |
+| Python | 3.10 recommended |
+| PyTorch / torchvision | Use a matched pair below |
+
+| PyTorch | torchvision |
+| :--- | :--- |
+| 2.0 | 0.15 |
+| 2.1 | 0.16 |
+| 2.2 | 0.17 |
+| 2.4 | 0.19 |
+
+GPU memory requirements depend on resolution, batch size, and model size. Python 3.8–3.10 may be used where supported by the selected dependency versions. The CUDA version displayed by nvidia-smi indicates driver capability; a local CUDA toolkit does not need to match the runtime bundled with prebuilt PyTorch wheels.
+
+### 1. Create a Conda environment
+
+~~~bash
+conda create -n rtdetrv2 python=3.10 -y
+conda activate rtdetrv2
+~~~
+
+### 2. Install PyTorch
+
+Choose **one** combination compatible with your NVIDIA driver.
+
+**CUDA 11.8:**
+
+~~~bash
+python -m pip install torch==2.1.0 torchvision==0.16.0 torchaudio==2.1.0 --index-url https://download.pytorch.org/whl/cu118
+~~~
+
+**CUDA 12.1:**
+
+~~~bash
+python -m pip install torch==2.2.0 torchvision==0.17.0 torchaudio==2.2.0 --index-url https://download.pytorch.org/whl/cu121
+~~~
+
+Verify GPU access:
+
+~~~bash
+python -c "import torch; print(torch.__version__); print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CUDA unavailable')"
+~~~
+
+The availability check must print **True** before GPU training.
+
+### 3. Download the source
+
+For **DDB-DETRv2**, clone this repository:
+
+~~~bash
+git clone https://github.com/shaonian276-web/DDB-DETRv2.git
+cd DDB-DETRv2/rtdetrv2_pytorch
+~~~
+
+For the original RT-DETRv2 implementation, clone the upstream repository separately:
+
+~~~bash
+git clone https://github.com/lyuwenyu/RT-DETR.git
+cd RT-DETR/rtdetrv2_pytorch
+~~~
+
+Run all remaining commands from the selected repository's **rtdetrv2_pytorch** directory.
+
+### 4. Install dependencies
+
+~~~bash
+python -m pip install -r requirements.txt
+~~~
+
+If needed, use the Tsinghua PyPI mirror for this step:
+
+~~~bash
+python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+~~~
+
+Optional visualization and analysis utilities:
+
+~~~bash
+python -m pip install "numpy==1.26.4" "opencv-python<4.12" matplotlib tqdm pandas seaborn
+python -m pip check
+~~~
+
+The NumPy pin is intended for the Python 3.10 environment above. The OpenCV constraint avoids releases requiring NumPy 2. Keep the selected torch/torchvision pair consistent after installation.
+
+The dependency set may include torch, torchvision, faster-coco-eval, PyYAML, tensorboard, scipy, pycocotools, NumPy, OpenCV, matplotlib, tqdm, and pandas. ONNX export and deployment may additionally require onnx and onnxruntime-gpu; choose versions compatible with your deployment environment. Refer to **requirements.txt** for project-specific requirements.
+
+### 5. Check the directory structure
+
+~~~bash
+ls
+~~~
+
+The RT-DETRv2 layout typically includes:
+
+~~~text
+rtdetrv2_pytorch/
+├── configs/
+├── src/
+├── tools/
+├── references/
+├── requirements.txt
+
+~~~
+
+The training entry point is **tools/train.py**.
+
+## Datasets
+
+### Official downloads
+
+The manuscript evaluates **VisDrone, SARD and VisAlgae2023**. Download images and annotations separately from the resources below.
+
+| Dataset | Download links | Official documentation |
+| :--- | :--- | :--- |
+| **VisDrone2019-DET** | [Training set (Google Drive)](https://drive.google.com/file/d/1a2oHjcEcwXP8oUF95qiwrqzACb2YlUhn/view?usp=sharing) · [Validation set (Google Drive)](https://drive.google.com/file/d/1bxK5zgLn0_L8x276eKkuYA_FzwCIjb59/view?usp=sharing) · [Baidu Netdisk and test-set downloads](https://github.com/VisDrone/VisDrone-Dataset#task-1-object-detection-in-images) | [VisDrone official repository](https://github.com/VisDrone/VisDrone-Dataset) |
+| **SARD — Search and Rescue Image Dataset for Person Detection** | [Official dataset download page (IEEE DataPort / DOI)](https://doi.org/10.21227/ahxm-k331) | [Dataset announcement by the research team](https://raass.uniri.hr/?p=646) |
+| **VisAlgae2023** | [Google Drive](https://drive.google.com/file/d/1NT4hrlDKd-3OTBBk37l0g0eYfF1K7gje/view?usp=sharing) · [Baidu Netdisk](https://pan.baidu.com/s/1S3g1KRw1PeZ329bfhjK3qA), extraction code: **tb3r** | [VisAlgae2023 official repository](https://github.com/juntaoJianggavin/Visalgae2023) |
+
+Follow each dataset's access, usage and citation requirements. SARD is linked through its official DOI landing page; complete any access steps shown by IEEE DataPort. Download links are taken from the official project resources; dataset archives have not been downloaded or repackaged here.
+
+### COCO format
+
+RT-DETRv2 uses COCO-style detection annotations. A convenient layout is:
+
+~~~text
+dataset/
+├── train2017/
+│   ├── image_001.jpg
+│   └── ...
+├── val2017/
+│   ├── image_002.jpg
+│   └── ...
+└── annotations/
+    ├── instances_train.json
+    └── instances_val.json
+~~~
+
+Convert YOLO annotations to COCO JSON before training. Ensure filenames, image IDs, category IDs, and bounding boxes match the images. COCO boxes use [x, y, width, height] in pixels.
+
+## Configuration
+
+Use the included PResNet-34 configuration for the full model:
+
+~~~text
+configs/rtdetrv2/rtdetrv2_r34vd_120e_coco_dcem_dgfq_bsr.yml
+~~~
+
+This configuration includes `configs/dataset/detection.yml`, uses a PResNet-34 backbone, hidden dimension 256, four decoder layers and 120 epochs. Use the same configuration for training, evaluation and inference.
+
+| Dataset | Dataset configuration |
+| :--- | :--- |
+| VisDrone | `configs/dataset/detection.yml` |
+| SARD | `configs/dataset/search_rescue_detection.yml` |
+| VisAlgae2023 | `configs/dataset/visalage_detection.yml` |
+
+Select the appropriate dataset configuration in the model file's `__include__` list. Replace the machine-specific training and validation `img_folder` and `ann_file` paths with your local paths. The model configuration ending in `_vis.yml` includes VisAlgae settings.
+
+Set the number of classes in the effective configuration, for example:
+
+~~~yaml
+num_classes: 10  # Replace with your dataset's class count.
+~~~
+
+Follow the top-level configuration's **__include__** entries to locate the dataset and dataloader settings. Image folders and annotation paths may be defined in an included dataset configuration rather than directly in **configs/rtdetrv2/include/dataloader.yml**. Update both training and validation paths.
+
+For custom datasets, review **remap_mscoco_category** and disable COCO-specific category mapping when it does not match your labels. Also review batch size, worker count, output directory, and training schedule. Reduce batch size if GPU memory is insufficient; for distributed training, ensure the total batch size is divisible by the GPU count.
+
+## Training
+
+### Single GPU
+
+~~~bash
+CUDA_VISIBLE_DEVICES=0 torchrun --nproc_per_node=1 tools/train.py \
+  -c configs/rtdetrv2/rtdetrv2_r34vd_120e_coco_dcem_dgfq_bsr.yml \
+  --use-amp \
+  --seed=0
+~~~
+
+### Multiple GPUs
+
+Example using four GPUs:
+
+~~~bash
+CUDA_VISIBLE_DEVICES=0,1,2,3 torchrun --master_port=9909 --nproc_per_node=4 tools/train.py \
+  -c configs/rtdetrv2/rtdetrv2_r34vd_120e_coco_dcem_dgfq_bsr.yml \
+  --use-amp \
+  --seed=0
+~~~
+
+Choose an available master port when running concurrent jobs.
+
+### Background training
+
+~~~bash
+CUDA_VISIBLE_DEVICES=0 nohup torchrun --nproc_per_node=1 tools/train.py \
+  -c configs/rtdetrv2/rtdetrv2_r34vd_120e_coco_dcem_dgfq_bsr.yml \
+  --use-amp \
+  --seed=0 > train.log 2>&1 &
+~~~
+
+Monitor the log:
+
+~~~bash
+tail -f train.log
+~~~
+
+### Fine-tune pretrained weights
+
+Use **-t** to initialize a new training run from compatible pretrained weights:
+
+~~~bash
+CUDA_VISIBLE_DEVICES=0 torchrun --nproc_per_node=1 tools/train.py \
+  -c configs/rtdetrv2/rtdetrv2_r34vd_120e_coco_dcem_dgfq_bsr.yml \
+  -t path/to/pretrained.pth \
+  --use-amp \
+  --seed=0
+~~~
+
+Replace the checkpoint placeholder with an actual file. Inspect the loading log for missing or mismatched parameters when changing the backbone, modules, or class count. Fine-tuning (**-t**) and resuming an interrupted run (**-r**) serve different purposes.
+
+## Evaluation
+
+Evaluate a checkpoint using its matching model configuration and validation annotations:
+
+~~~bash
+CUDA_VISIBLE_DEVICES=0 torchrun --nproc_per_node=1 tools/train.py \
+  -c configs/rtdetrv2/rtdetrv2_r34vd_120e_coco_dcem_dgfq_bsr.yml \
+  -r path/to/checkpoint.pth \
+  --test-only
+~~~
+
+## Inference
+
+For checkouts containing **references/deploy/rtdetrv2_torch.py**, run single-image inference with:
+
+~~~bash
+python references/deploy/rtdetrv2_torch.py \
+  -c configs/rtdetrv2/rtdetrv2_r34vd_120e_coco_dcem_dgfq_bsr.yml \
+  -r path/to/checkpoint.pth \
+  --im-file path/to/image.jpg \
+  --device cuda:0
+~~~
+
+Confirm the supported arguments in your checkout:
+
+~~~bash
+python references/deploy/rtdetrv2_torch.py --help
+~~~
+
+Replace all example paths and use the configuration that matches your checkpoint.
 
 ## Results reported in the manuscript
 
@@ -58,87 +317,6 @@ Metrics are COCO-style AP in percentage points. Both models below use PResNet-34
 
 No measured FPS or deployment latency is supplied here. Runtime depends on hardware, input resolution and deployment settings.
 
-## Installation
+## Acknowledgments
 
-```bash
-git clone https://github.com/shaonian276-web/DDB-DETRv2.git
-cd DDB-DETRv2/rtdetrv2_pytorch
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-The shell examples target Linux. On Windows, activate the environment with `.venv\Scripts\Activate.ps1`. The repository declares `torch>=2.0.1` and `torchvision>=0.15.2`; install a mutually compatible PyTorch/torchvision pair for your CUDA environment. Other declared dependencies include faster-coco-eval, PyYAML, tensorboard, scipy, pycocotools, onnx and onnxruntime-gpu. This import has not been validated through a complete training run.
-
-Run the following commands from **`rtdetrv2_pytorch/`**.
-
-## Datasets and configuration
-
-Use images and COCO-format detection JSON annotations. COCO boxes are `[x, y, width, height]` in pixels. Ensure category IDs agree with the class count and dataset mapping.
-
-| Dataset | Included dataset configuration |
-| --- | --- |
-| VisDrone | `configs/dataset/detection.yml` |
-| SARD / search and rescue | `configs/dataset/search_rescue_detection.yml` |
-| VisAlgae2023 | `configs/dataset/visalage_detection.yml` |
-
-Dataset configurations contain machine-specific paths. Edit **both** training and validation `img_folder` and `ann_file`, plus `num_classes` and `remap_mscoco_category`, before running. VisDrone is configured with 10 classes and `remap_mscoco_category: False`. Obtain datasets separately under their respective terms; dataset images are not supplied here.
-
-For the imported full model, start with:
-
-```text
-configs/rtdetrv2/rtdetrv2_r34vd_120e_coco_dcem_dgfq_bsr.yml
-```
-
-This file includes `configs/dataset/detection.yml`, sets backbone depth 34, hidden dimension 256, four decoder layers, and 120 epochs. Inspect its `__include__` chain for optimizer, transforms, resolution and batch-size settings. Change output paths as needed. The similarly named `_vis.yml` file actually includes **VisAlgae** settings; do not infer its dataset from the suffix.
-
-## Training and evaluation
-
-### Train on one GPU
-
-```bash
-torchrun --standalone --nproc_per_node=1 tools/train.py \
-  -c configs/rtdetrv2/rtdetrv2_r34vd_120e_coco_dcem_dgfq_bsr.yml \
-  --use-amp --seed=0
-```
-
-For distributed training, increase `--nproc_per_node` and ensure the total batch size is divisible by the number of processes. Use `-t path/to/pretrained.pth` to initialize from compatible weights, or `-r path/to/checkpoint.pth` to resume; these options are mutually exclusive. Check missing and mismatched keys when changing model structure or class counts.
-
-### Evaluate
-
-```bash
-python tools/train.py \
-  -c configs/rtdetrv2/rtdetrv2_r34vd_120e_coco_dcem_dgfq_bsr.yml \
-  -r path/to/checkpoint.pth --test-only
-```
-
-Replace the checkpoint placeholder with an existing file and use the exact configuration associated with that checkpoint. This README does not provide a verified pretrained checkpoint download.
-
-### Inference and export
-
-The source includes `references/deploy/rtdetrv2_torch.py` for PyTorch inference and deployment utilities for ONNX Runtime and TensorRT. Inspect the supported arguments before running:
-
-```bash
-python references/deploy/rtdetrv2_torch.py --help
-```
-
-Use a matching model configuration, checkpoint and input image. Export tools are under `tools/`; consult [`tools/README.md`](rtdetrv2_pytorch/tools/README.md).
-
-## Repository layout
-
-```text
-DDB-DETRv2/
-├── README.md
-└── rtdetrv2_pytorch/
-    ├── configs/          # Dataset, model and training configuration
-    ├── src/              # Model, data, loss and solver implementation
-    ├── tools/            # Training and export entry points
-    ├── references/       # Deployment examples
-    └── requirements.txt
-```
-
-## Manuscript and acknowledgments
-
-**DDB-DETRv2: Detail-Density-Balanced Real-Time Detection Transformer for Tiny-Object Perception in UAV-Assisted Communication Systems**, Qizheng Liu and Chunyan Wang. Publication venue, year and DOI are not specified here because they were not supplied with the manuscript metadata.
-
-This work builds on [RT-DETR / RT-DETRv2](https://github.com/lyuwenyu/RT-DETR). We thank the original authors and the VisDrone, SARD and VisAlgae2023 dataset contributors. Existing copyright notices in the imported source are retained; consult applicable upstream licensing terms before redistribution or reuse.
+This project builds on [RT-DETR / RT-DETRv2](https://github.com/lyuwenyu/RT-DETR). We thank the original authors and the VisDrone, SARD and VisAlgae2023 dataset maintainers for their work. Existing copyright notices in the source are retained.
